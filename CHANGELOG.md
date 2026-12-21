@@ -5,6 +5,9 @@
 ### Added
 - A mistyped command suggests the nearest one: `extremis serch` says `did you mean "search"?`.
 
+### Changed
+- Routing: a request that spells out a multi-word capability name ("api design", "code review") gives that capability a 1.5× boost. Authored Hit@1 51.2% → 54.2%, MRR 0.658 → 0.678; false activation and hold-out unchanged (92.4%).
+
 ### Documentation
 - Align the contribution guide with the current Node.js runtime, Python client, capability manifests, specialist agents, built-in tools, and Apache-2.0 license.
 - Refresh ecosystem comparisons and marketplace descriptions for the 0.4.0 feature set, and clearly label the original architecture assessment as historical.

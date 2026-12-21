@@ -121,3 +121,15 @@ test('a mistyped command suggests the nearest one', async () => {
   assert.equal(closestCommand('xyz', known), null);
   await assert.rejects(() => main(['doctr']), /did you mean "doctor"/);
 });
+
+test('a query that names a capability outright ranks it first', async () => {
+  const catalog = await loadCatalog({ project: false, user: false });
+  const index = buildIndex(catalog);
+  for (const [query, name] of [
+    ['I need api design for the orders service', 'api-design'],
+    ['Do database design for a booking app', 'database-design'],
+    ['Run a literature review on sleep and memory', 'literature-review'],
+  ]) {
+    assert.equal(search(index, query, { limit: 3 })[0].cap.name, name, query);
+  }
+});

@@ -18,6 +18,8 @@ export const FIELD_WEIGHTS = {
 };
 const FIELD_B = { name: 0.3, keywords: 0.5, summary: 0.5, intents: 0.6, description: 0.6, tools: 0.5, domain: 0.2, body: 0.75 };
 const K1 = 1.2;
+// A query that spells out a multi-word capability name ("code review") is strong evidence for it.
+export const NAME_PHRASE_BOOST = 1.5;
 
 function fieldsOf(cap, toolText) {
   return {
@@ -65,7 +67,7 @@ export function buildIndex(catalog, options = {}) {
     // Negative evidence: terms the author used only to say what the capability is NOT for.
     const positive = new Set(['name', 'keywords', 'summary', 'intents', 'description'].flatMap((f) => [...tf[f].keys()]));
     const negative = new Set(notFor.flat().filter((t) => !positive.has(t)));
-    docs.push({ cap, tf, len, notFor, negative });
+    docs.push({ cap, tf, len, notFor, negative, namePhrase: tokenize(fields.name) });
   }
   const n = docs.length || 1;
   const avg = Object.fromEntries(Object.entries(totals).map(([f, total]) => [f, total / n || 1]));
@@ -93,6 +95,16 @@ function scoreDoc(index, doc, queryWeights) {
     score += qWeight * idf(index, term) * (pseudo / (K1 + pseudo));
   }
   return { score, matched };
+}
+
+/** True when the query names the capability outright, its name's words in order ("api design"). */
+function namesCapability(doc, queryStems) {
+  const phrase = doc.namePhrase;
+  if (phrase.length < 2 || phrase.length > queryStems.length) return false;
+  for (let i = 0; i + phrase.length <= queryStems.length; i += 1) {
+    if (phrase.every((t, j) => queryStems[i + j] === t)) return true;
+  }
+  return false;
 }
 
 function notForPenalty(doc, queryTerms) {
@@ -130,7 +142,8 @@ function passesFilters(cap, filters) {
  */
 export function search(index, query, options = {}) {
   const limit = Math.max(1, Math.min(options.limit ?? 5, 50));
-  const stems = [...new Set(tokenize(query))];
+  const ordered = tokenize(query);
+  const stems = [...new Set(ordered)];
   if (!stems.length) return [];
   const queryWeights = expandQuery(stems, options.synonymWeight ?? 0.3);
   const queryTerms = new Set(stems);
@@ -140,7 +153,8 @@ export function search(index, query, options = {}) {
     const { score, matched } = scoreDoc(index, doc, queryWeights);
     if (score <= 0) continue;
     const coverage = matched.length / stems.length;
-    const adjusted = score * (0.6 + 0.4 * coverage) * notForPenalty(doc, queryTerms);
+    const named = namesCapability(doc, ordered) ? NAME_PHRASE_BOOST : 1;
+    const adjusted = score * (0.6 + 0.4 * coverage) * notForPenalty(doc, queryTerms) * named;
     hits.push({ cap: doc.cap, score: adjusted, matched, coverage });
   }
   hits.sort((a, b) => b.score - a.score || a.cap.name.localeCompare(b.cap.name));
