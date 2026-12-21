@@ -99,6 +99,30 @@ function kvPairs(list) {
   return out;
 }
 
+const MAIN_COMMANDS = ['search', 'find', 'plan', 'agents', 'agent', 'show', 'activate', 'read', 'list', 'tools', 'tool', 'run', 'verify', 'mcp', 'validate', 'eval', 'doctor', 'help'];
+
+/** The known command nearest to a typo (edit distance up to 2, or a unique prefix), or null. */
+export function closestCommand(typed, known) {
+  const word = String(typed).toLowerCase();
+  const prefixed = known.filter((k) => k.startsWith(word));
+  if (word.length >= 2 && prefixed.length === 1) return prefixed[0];
+  const dist = (a, b) => {
+    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i += 1) {
+      let prev = row[0]; row[0] = i;
+      for (let j = 1; j <= b.length; j += 1) {
+        const keep = row[j];
+        row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = keep;
+      }
+    }
+    return row[b.length];
+  };
+  let best = null; let bestD = Infinity;
+  for (const k of known) { const d = dist(word, k); if (d < bestD) { best = k; bestD = d; } }
+  return bestD <= Math.min(2, Math.max(1, Math.floor(word.length / 3))) ? best : null;
+}
+
 export class UsageError extends Error {}
 
 const print = (s = '') => process.stdout.write(`${s}\n`);
@@ -353,7 +377,9 @@ export async function main(argv = process.argv.slice(2)) {
     default: {
       const extra = extraCommands[command];
       if (extra) return extra({ args, flags, cwd, service, asJson, print, json });
-      throw new UsageError(`unknown command "${command}" (see extremis --help)`);
+      const near = closestCommand(command, [...MAIN_COMMANDS, ...Object.keys(extraCommands)]);
+      const hint = near ? `did you mean "${near}"? ` : '';
+      throw new UsageError(`unknown command "${command}" (${hint}see extremis --help)`);
     }
   }
 }

@@ -111,3 +111,13 @@ test('built-in workflows are well formed and selected for multi-step requests', 
   assert.equal(plan(catalog, index, 'build a data report from this spreadsheet').workflow, 'data-report');
   assert.equal(plan(catalog, index, 'fix a broken VLOOKUP formula in this spreadsheet').strategy, 'composed');
 });
+
+test('a mistyped command suggests the nearest one', async () => {
+  const { closestCommand, main } = await import('../bin/extremis.mjs');
+  const known = ['search', 'find', 'agents', 'agent', 'activate', 'doctor'];
+  assert.equal(closestCommand('serch', known), 'search');
+  assert.equal(closestCommand('activ', known), 'activate');
+  assert.equal(closestCommand('ag', known), null); // agent and agents both start with it
+  assert.equal(closestCommand('xyz', known), null);
+  await assert.rejects(() => main(['doctr']), /did you mean "doctor"/);
+});
