@@ -78,6 +78,25 @@ test('json schema validation and defaults', () => {
   assert.ok(validate({ $defs: { p: { type: 'string' } }, items: { $ref: '#/$defs/p' } }, ['a']).valid);
 });
 
+test('json schema: branches resolve $ref against the root; booleans and siblings apply', () => {
+  const defs = { definitions: { s: { type: 'string' } } };
+  assert.equal(validate({ ...defs, anyOf: [{ $ref: '#/definitions/s' }, { type: 'number' }] }, 'x').valid, true);
+  assert.equal(validate({ ...defs, anyOf: [{ $ref: '#/definitions/s' }, { type: 'number' }] }, true).valid, false);
+  assert.equal(validate({ ...defs, if: { $ref: '#/definitions/s' }, then: { minLength: 3 } }, 'ab').valid, false);
+  const tree = { type: 'object', properties: { child: { anyOf: [{ $ref: '#' }, { type: 'null' }] }, n: { type: 'integer' } } };
+  assert.equal(validate(tree, { child: { child: null, n: 1 }, n: 2 }).valid, true);
+  assert.equal(validate(tree, { child: { n: 'bad' } }).valid, false);
+  assert.equal(validate({ anyOf: [false, false] }, 1).valid, false);
+  assert.equal(validate({ not: true }, 1).valid, false);
+  assert.equal(validate({ oneOf: [true, { type: 'number' }] }, 1).valid, false);
+  assert.equal(validate({ $defs: { s: { type: 'string' } }, $ref: '#/$defs/s', maxLength: 2 }, 'abcd').valid, false);
+  assert.equal(validate({ contains: { type: 'number' }, maxContains: 1 }, [1, 2]).valid, false);
+  assert.equal(validate({ dependentSchemas: { a: { required: ['b'] } } }, { a: 1 }).valid, false);
+  // Defaults are not filled in from a branch that is only being tested.
+  const r = validate({ anyOf: [{ properties: { x: { default: 1 } }, required: ['y'] }, true] }, {}, { applyDefaults: true });
+  assert.deepEqual(r.value, {});
+});
+
 test('text analysis', () => {
   assert.equal(stem('tests'), stem('testing'));
   assert.ok(tokenize('Run an A/B test on the p-value').includes('abtest'));

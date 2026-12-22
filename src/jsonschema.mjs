@@ -53,16 +53,31 @@ function resolveRef(root, ref) {
 export function validate(schema, value, options = {}) {
   const errors = [];
   const root = schema;
-  const applyDefaults = Boolean(options.applyDefaults);
   const maxErrors = options.maxErrors ?? 20;
-  const input = applyDefaults ? structuredClone(value) : value;
+  const input = options.applyDefaults ? structuredClone(value) : value;
+  // While probing (anyOf, oneOf, not, if, contains) a branch is tested against the same root, so
+  // its $refs resolve, but its errors are discarded, defaults are not filled in, and the error cap
+  // does not cut it short.
+  let probing = 0;
+
+  function matches(sub, v, path) {
+    const mark = errors.length;
+    probing += 1;
+    try {
+      return check(sub, v, path);
+    } finally {
+      probing -= 1;
+      errors.length = mark;
+    }
+  }
 
   function check(s, v, path) {
-    if (errors.length >= maxErrors) return true;
+    if (!probing && errors.length >= maxErrors) return true;
     if (s === true || s === undefined) return true;
-    if (s === false) { errors.push({ path, message: 'is not allowed' }); return false; }
-    if (s.$ref) return check(resolveRef(root, s.$ref), v, path);
     const before = errors.length;
+    if (s === false) { errors.push({ path: path || '$', message: 'is not allowed' }); return false; }
+    // In draft 2020-12 the keywords next to a $ref apply as well.
+    if (s.$ref) check(resolveRef(root, s.$ref), v, path);
     const add = (message) => errors.push({ path: path || '$', message });
 
     if (s.type !== undefined) {
@@ -98,8 +113,9 @@ export function validate(schema, value, options = {}) {
       prefix.forEach((ps, i) => { if (i < v.length) check(ps, v[i], `${path}[${i}]`); });
       if (s.items !== undefined) for (let i = prefix.length; i < v.length; i += 1) check(s.items, v[i], `${path}[${i}]`);
       if (s.contains !== undefined) {
-        const count = v.filter((item) => validate({ ...s.contains, $defs: root.$defs }, item).valid).length;
+        const count = v.filter((item, i) => matches(s.contains, item, `${path}[${i}]`)).length;
         if (count < (s.minContains ?? 1)) add('must contain a matching item');
+        if (s.maxContains !== undefined && count > s.maxContains) add(`must contain at most ${s.maxContains} matching items`);
       }
     }
     if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -107,7 +123,7 @@ export function validate(schema, value, options = {}) {
       if (s.minProperties !== undefined && keys.length < s.minProperties) add(`must have at least ${s.minProperties} properties`);
       if (s.maxProperties !== undefined && keys.length > s.maxProperties) add(`must have at most ${s.maxProperties} properties`);
       const props = s.properties || {};
-      if (applyDefaults) {
+      if (options.applyDefaults && !probing) {
         for (const [key, ps] of Object.entries(props)) {
           if (v[key] === undefined && ps && typeof ps === 'object' && ps.default !== undefined) v[key] = structuredClone(ps.default);
         }
@@ -116,6 +132,7 @@ export function validate(schema, value, options = {}) {
       for (const [key, deps] of Object.entries(s.dependentRequired || {})) {
         if (v[key] !== undefined) for (const dep of deps) if (v[dep] === undefined) add(`property "${dep}" is required when "${key}" is present`);
       }
+      for (const [key, ds] of Object.entries(s.dependentSchemas || {})) if (v[key] !== undefined) check(ds, v, path);
       const patterns = Object.entries(s.patternProperties || {}).map(([p, ps]) => [new RegExp(p, 'u'), ps]);
       for (const key of keys) {
         const childPath = path ? `${path}.${key}` : key;
@@ -130,16 +147,16 @@ export function validate(schema, value, options = {}) {
       }
     }
     if (s.allOf) s.allOf.forEach((sub) => check(sub, v, path));
-    if (s.anyOf && !s.anyOf.some((sub) => validate({ ...sub, $defs: root.$defs }, v).valid)) add('must match at least one allowed schema');
+    if (s.anyOf && !s.anyOf.some((sub) => matches(sub, v, path))) add('must match at least one allowed schema');
     if (s.oneOf) {
-      const count = s.oneOf.filter((sub) => validate({ ...sub, $defs: root.$defs }, v).valid).length;
+      const count = s.oneOf.filter((sub) => matches(sub, v, path)).length;
       if (count !== 1) add(count === 0 ? 'must match one allowed schema' : 'matches more than one exclusive schema');
     }
-    if (s.not && validate({ ...s.not, $defs: root.$defs }, v).valid) add('must not match the excluded schema');
-    if (s.if) {
-      const ok = validate({ ...s.if, $defs: root.$defs }, v).valid;
-      if (ok && s.then) check(s.then, v, path);
-      if (!ok && s.else) check(s.else, v, path);
+    if (s.not !== undefined && matches(s.not, v, path)) add('must not match the excluded schema');
+    if (s.if !== undefined) {
+      const ok = matches(s.if, v, path);
+      if (ok && s.then !== undefined) check(s.then, v, path);
+      if (!ok && s.else !== undefined) check(s.else, v, path);
     }
     return errors.length === before;
   }
