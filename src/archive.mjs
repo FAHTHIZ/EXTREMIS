@@ -54,15 +54,17 @@ function cstr(buf, start, len) {
   return buf.toString('utf8', start, end >= 0 && end < start + len ? end : start + len);
 }
 
-function parsePax(text) {
+// PAX records are "<length> <key>=<value>\n" where <length> counts bytes, so they are split on
+// the raw buffer: slicing decoded text would misplace every record after a non-ASCII value.
+function parsePax(buf) {
   const out = {};
   let i = 0;
-  while (i < text.length) {
-    const space = text.indexOf(' ', i);
+  while (i < buf.length) {
+    const space = buf.indexOf(0x20, i);
     if (space < 0) break;
-    const len = parseInt(text.slice(i, space), 10);
-    if (!len) break;
-    const record = text.slice(space + 1, i + len - 1);
+    const len = Number.parseInt(buf.toString('latin1', i, space), 10);
+    if (!len || i + len > buf.length) break;
+    const record = buf.toString('utf8', space + 1, i + len - 1);
     const eq = record.indexOf('=');
     if (eq > 0) out[record.slice(0, eq)] = record.slice(eq + 1);
     i += len;
@@ -87,7 +89,7 @@ export function readTar(buffer, limits = ARCHIVE_LIMITS) {
     const data = buffer.subarray(dataStart, dataStart + size);
     if (data.length < size) throw new ArchiveError('truncated tar archive');
     offset = dataStart + Math.ceil(size / 512) * 512;
-    if (type === 'x') { pax = parsePax(data.toString('utf8')); continue; }
+    if (type === 'x') { pax = parsePax(data); continue; }
     if (type === 'g') continue;
     if (type === 'L') { longName = cstr(data, 0, data.length); continue; }
     if (type === 'K') { longLink = cstr(data, 0, data.length); continue; }
@@ -161,11 +163,25 @@ export function unpackArchive(buffer, options = {}) {
     if (member.type === 'file') files.set(name, member.data);
     else links.push({ name, type: member.type, link: member.link });
   }
-  for (const { name, type, link } of links) {
+  const targets = links.map(({ name, type, link }) => {
     const target = type === 'hardlink' ? (() => { try { return safeMemberPath(link); } catch { return null; } })() : resolveLink(name, link);
     if (target === null || target === undefined) throw new ArchiveError(`link escapes the skill directory: ${name} -> ${link}`);
-    if (!files.has(target)) throw new ArchiveError(`link target is not a file in the archive: ${name} -> ${link}`);
-    files.set(name, files.get(target));
+    return { name, link, target };
+  });
+  // A link may point at another link (l1 -> l2 -> file.md), in any member order: resolve in passes
+  // until nothing changes. Whatever is left points at a missing file, a directory, or a cycle.
+  let pending = targets;
+  while (pending.length) {
+    const next = pending.filter(({ name, target }) => {
+      if (!files.has(target)) return true;
+      files.set(name, files.get(target));
+      return false;
+    });
+    if (next.length === pending.length) {
+      const { name, link } = next[0];
+      throw new ArchiveError(`link target is not a file in the archive: ${name} -> ${link}`);
+    }
+    pending = next;
   }
   let out = [...files.entries()].map(([p, data]) => ({ path: p, data }));
   if (!files.has('SKILL.md') && options.stripWrapper !== false) {

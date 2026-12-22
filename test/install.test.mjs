@@ -90,6 +90,25 @@ test('scanner reports escaping symlinks and native executables', async () => {
   assert.ok(report.findings.some((f) => f.rule === 'native-executable'));
 });
 
+function paxRecord(key, value) {
+  const body = ` ${key}=${value}\n`;
+  let len = Buffer.byteLength(body) + 1;
+  while (String(len).length + Buffer.byteLength(body) !== len) len = String(len).length + Buffer.byteLength(body);
+  return `${len}${body}`;
+}
+
+test('archives: PAX names are read by byte length; links to links resolve in any order', () => {
+  const pax = Buffer.from(paxRecord('path', 'références/naïve-ünïcode.md') + paxRecord('comment', 'é'));
+  const files = unpackArchive(tarGz([
+    ['SKILL.md', Buffer.from(skill('arch'))],
+    ['PaxHeaders/x', pax, 'x'], ['placeholder', Buffer.from('hi')],
+    ['l1', Buffer.alloc(0), '2', 'l2'], ['l2', Buffer.alloc(0), '2', 'b.md'], ['b.md', Buffer.from('b')],
+  ]));
+  assert.deepEqual(files.map((f) => f.path).sort(), ['SKILL.md', 'b.md', 'l1', 'l2', 'références/naïve-ünïcode.md']);
+  assert.equal(files.find((f) => f.path === 'l1').data.toString(), 'b');
+  assert.throws(() => unpackArchive(tarGz([['SKILL.md', Buffer.from('x')], ['a', Buffer.alloc(0), '2', 'b'], ['b', Buffer.alloc(0), '2', 'a']])), /not a file/);
+});
+
 test('archives: tar.gz unpacks safely; traversal and escaping links are rejected', () => {
   const files = unpackArchive(tarGz([['SKILL.md', Buffer.from(skill('arch'))], ['references/a.md', Buffer.from('ref')], ['alias.md', Buffer.alloc(0), '2', 'references/a.md']]));
   assert.deepEqual(files.map((f) => f.path).sort(), ['SKILL.md', 'alias.md', 'references/a.md']);

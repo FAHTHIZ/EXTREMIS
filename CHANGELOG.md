@@ -10,6 +10,7 @@
 
 ### Fixed
 - Version ranges on partial versions now follow npm: `>1` no longer matches 1.x, `<=1.2` includes all of 1.2.x, `<1` excludes 1.0.0 prereleases, and hyphen ranges with a partial version (`1 - 2`, `1.2 - 1.3`) no longer throw. `~>` is read as `~`. Checked against the `semver` package on 20,000 random ranges.
+- Archives: a tar entry whose PAX path has non-ASCII characters (the default for Python's `tarfile` and GNU tar in PAX mode) was installed under a garbled name ending in a newline, because PAX record lengths count bytes. A symlink that points at another symlink no longer fails when the second one comes later in the archive.
 - JSON Schema: `anyOf`, `oneOf`, `not`, `if` and `contains` branches now resolve `$ref` against the whole schema, so `#/definitions/...` (draft-07 style) and recursive `#` references no longer throw or overflow the stack. Boolean branches (`not: true`, `anyOf: [false]`) are honoured, keywords next to `$ref` apply, and `maxContains` and `dependentSchemas` are checked. Checked against Ajv.
 
 ### Documentation
