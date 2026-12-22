@@ -8,6 +8,9 @@
 ### Changed
 - Routing: a request that spells out a multi-word capability name ("api design", "code review") gives that capability a 1.5× boost. Authored Hit@1 51.2% → 54.2%, MRR 0.658 → 0.678; false activation and hold-out unchanged (92.4%).
 
+### Fixed
+- Version ranges on partial versions now follow npm: `>1` no longer matches 1.x, `<=1.2` includes all of 1.2.x, `<1` excludes 1.0.0 prereleases, and hyphen ranges with a partial version (`1 - 2`, `1.2 - 1.3`) no longer throw. `~>` is read as `~`. Checked against the `semver` package on 20,000 random ranges.
+
 ### Documentation
 - Align the contribution guide with the current Node.js runtime, Python client, capability manifests, specialist agents, built-in tools, and Apache-2.0 license.
 - Refresh ecosystem comparisons and marketplace descriptions for the 0.4.0 feature set, and clearly label the original architecture assessment as historical.

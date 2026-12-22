@@ -36,13 +36,29 @@ function partial(text) {
   return { major: major === null ? null : +major, minor: minor === null ? null : +minor, patch: patch === null ? null : (patch.includes('-') ? patch : +patch) };
 }
 
+// The comparators for `>`, `>=`, `<` and `<=` on a partial version (`1`, `1.2`, `1.x`): npm
+// reads `>1` as `>=2.0.0`, `<=1.2` as `<1.3.0-0`, and `<1` as `<1.0.0-0`.
+function partialBound(op, p) {
+  if (p.major === null) return op === '<' || op === '>' ? [['<', '0.0.0-0']] : [];
+  const level = p.minor === null ? 'major' : 'minor';
+  const floor = `${p.major}.${p.minor ?? 0}.0`;
+  const bump = level === 'major' ? `${p.major + 1}.0.0` : `${p.major}.${p.minor + 1}.0`;
+  if (op === '>=') return [['>=', floor]];
+  if (op === '>') return [['>=', bump]];
+  if (op === '<') return [['<', `${floor}-0`]];
+  return [['<', `${bump}-0`]]; // <=
+}
+
 function comparatorsFor(token) {
-  const match = /^(\^|~|>=|<=|>|<|=)?\s*(.*)$/.exec(token);
-  const op = match[1] || '';
+  const match = /^(\^|~>?|>=|<=|>|<|=)?\s*(.*)$/.exec(token);
+  const op = match[1] === '~>' ? '~' : match[1] || '';
   const rest = match[2];
-  if (rest === '' || rest === '*' || rest === 'x' || rest === 'latest') return [];
+  if (rest === '' || rest === '*' || rest === 'x' || rest === 'X' || rest === 'latest') {
+    return op === '<' || op === '>' ? [['<', '0.0.0-0']] : [];
+  }
   const full = parse(rest);
   const p = full ? { major: full.major, minor: full.minor, patch: full.patch } : partial(rest);
+  if (!full && ['>', '>=', '<', '<='].includes(op) && (p.minor === null || p.patch === null)) return partialBound(op, p);
   const base = full ? rest.replace(/^v/, '') : `${p.major ?? 0}.${p.minor ?? 0}.${typeof p.patch === 'number' ? p.patch : 0}`;
   const next = (level) => {
     if (level === 'major') return `${(p.major ?? 0) + 1}.0.0-0`;
@@ -63,6 +79,14 @@ function comparatorsFor(token) {
   return [[op || '=', base]];
 }
 
+// `A - B`: a partial A fills in zeros (`1.2 - ...` is `>=1.2.0`); a partial B includes all of
+// it (`... - 2` is `<3.0.0-0`, `... - 2.3` is `<2.4.0-0`).
+function hyphenRange(low, high) {
+  const lower = parse(low) ? [['>=', low.replace(/^v/, '')]] : partialBound('>=', partial(low));
+  const upper = parse(high) ? [['<=', high.replace(/^v/, '')]] : partialBound('<=', partial(high));
+  return [...lower, ...upper];
+}
+
 function test(version, [op, target]) {
   const c = compare(version, target);
   switch (op) {
@@ -79,9 +103,9 @@ export function satisfies(version, range = '*') {
   const v = parse(version);
   if (!v) return false;
   for (const alternative of String(range || '*').split('||')) {
-    const tokens = alternative.trim().replace(/(\^|~|>=|<=|>|<|=)\s+/g, '$1').split(/\s+/).filter(Boolean);
+    const tokens = alternative.trim().replace(/(\^|~>?|>=|<=|>|<|=)\s+/g, '$1').split(/\s+/).filter(Boolean);
     const hyphen = alternative.match(/^\s*(\S+)\s+-\s+(\S+)\s*$/);
-    const comparators = hyphen ? [['>=', hyphen[1]], ['<=', hyphen[2]]] : tokens.flatMap(comparatorsFor);
+    const comparators = hyphen ? hyphenRange(hyphen[1], hyphen[2]) : tokens.flatMap(comparatorsFor);
     if (!comparators.every((c) => test(v, c))) continue;
     if (v.pre.length) {
       const sameTuple = comparators.some(([, t]) => {

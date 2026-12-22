@@ -44,6 +44,29 @@ test('semver ranges', () => {
   assert.equal(compare('1.0.0-alpha', '1.0.0'), -1);
 });
 
+test('semver comparators on partial versions and hyphen ranges follow npm', () => {
+  // `>1` excludes all of 1.x; `<=1.2` includes all of 1.2.x; `<1` excludes 1.0.0 prereleases.
+  assert.ok(!satisfies('1.9.9', '>1'));
+  assert.ok(satisfies('2.0.0', '>1'));
+  assert.ok(!satisfies('1.2.4', '>1.2'));
+  assert.ok(!satisfies('1.3.0', '>1.x'));
+  assert.ok(satisfies('1.2.4', '<=1.2'));
+  assert.ok(!satisfies('1.3.0', '<=1.2'));
+  assert.ok(satisfies('1.9.9', '<=1.x'));
+  assert.ok(satisfies('0.9.0', '<1'));
+  assert.ok(!satisfies('1.0.0', '<1'));
+  assert.ok(satisfies('1.0.0', '>=1'));
+  // Hyphen ranges with a partial end include all of it; a partial start fills in zeros.
+  assert.ok(satisfies('2.9.0', '1.2.3 - 2'));
+  assert.ok(!satisfies('3.0.0', '1.2.3 - 2'));
+  assert.ok(satisfies('1.3.9', '1.2 - 1.3'));
+  assert.ok(!satisfies('1.1.9', '1.2 - 1.3'));
+  assert.ok(satisfies('1.0.0', '1 - 2'));
+  // Ruby-style ~> is read as ~.
+  assert.ok(satisfies('1.2.9', '~>1.2'));
+  assert.ok(!satisfies('1.3.0', '~> 1.2'));
+});
+
 test('json schema validation and defaults', () => {
   const schema = { type: 'object', required: ['a'], properties: { a: { type: 'integer', minimum: 1 }, b: { enum: ['x', 'y'], default: 'x' }, c: { type: 'array', items: { type: 'string' }, maxItems: 2 } }, additionalProperties: false };
   assert.ok(validate(schema, { a: 2 }).valid);
