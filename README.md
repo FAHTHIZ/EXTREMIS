@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/FAHTHIZ/EXTREMIS/actions/workflows/ci.yml"><img src="https://github.com/FAHTHIZ/EXTREMIS/actions/workflows/ci.yml/badge.svg" alt="CI status" height="28" /></a>
+  <a href="https://github.com/FenXtD/EXTREMIS/actions/workflows/ci.yml"><img src="https://github.com/FenXtD/EXTREMIS/actions/workflows/ci.yml/badge.svg" alt="CI status" height="28" /></a>
   <a href="test/"><img alt="Tests: 66 passing" src="./assets/readme/badge-tests.svg" height="28" /></a>
   <a href="package.json"><img alt="Node.js 18.17 or later" src="./assets/readme/badge-node.svg" height="28" /></a>
   <a href="python/README.md"><img alt="Python 3.9 or later client" src="./assets/readme/badge-python.svg" height="28" /></a>
@@ -34,7 +34,7 @@
   <br>
   <a href="package.json"><img alt="Runtime: zero dependencies" src="./assets/readme/badge-deps.svg" height="28" /></a>
   <a href="docs/security.md"><img alt="Security: permission-gated and scanned" src="./assets/readme/badge-security.svg" height="28" /></a>
-  <a href="https://github.com/FAHTHIZ/EXTREMIS/stargazers"><img src="https://img.shields.io/github/stars/FAHTHIZ/EXTREMIS?style=for-the-badge&color=9b83db&labelColor=1c1a27" alt="GitHub stars" height="28" /></a>
+  <a href="https://github.com/FenXtD/EXTREMIS/stargazers"><img src="https://img.shields.io/github/stars/FenXtD/EXTREMIS?style=for-the-badge&color=9b83db&labelColor=1c1a27" alt="GitHub stars" height="28" /></a>
 </p>
 
 <p align="center">
@@ -110,29 +110,29 @@ Choose the integration that matches your agent host or application.
 
 | Host / use case | Install |
 |---|---|
-| **Claude Code plugin** — gateway skill + MCP server | <code>/plugin marketplace add FAHTHIZ/EXTREMIS</code>, then <code>/plugin install extremis@extremis</code> |
-| **Agent Skills hosts** — Codex, Cursor, Copilot, Gemini CLI and others | <code>npx skills add FAHTHIZ/EXTREMIS</code> |
-| **One capability only** | <code>npx skills add https://github.com/FAHTHIZ/EXTREMIS/tree/main/capabilities --skill code-review</code> |
-| **Any MCP client** | <code>npx -y github:FAHTHIZ/EXTREMIS mcp</code> |
-| **Codex plugin marketplace** | <code>codex plugin marketplace add FAHTHIZ/EXTREMIS</code>, then install from the Plugins Directory |
-| **Node.js project** — CLI + JavaScript SDK | <code>npm install github:FAHTHIZ/EXTREMIS</code> |
-| **Python project** — stdlib client, optional LangChain tools | <code>pip install "git+https://github.com/FAHTHIZ/EXTREMIS.git#subdirectory=python"</code> |
+| **Claude Code plugin** — gateway skill + MCP server | <code>/plugin marketplace add FenXtD/EXTREMIS</code>, then <code>/plugin install extremis@extremis</code> |
+| **Agent Skills hosts** — Codex, Cursor, Copilot, Gemini CLI and others | <code>npx skills add FenXtD/EXTREMIS</code> |
+| **One capability only** | <code>npx skills add https://github.com/FenXtD/EXTREMIS/tree/main/capabilities --skill code-review</code> |
+| **Any MCP client** | <code>npx -y github:FenXtD/EXTREMIS mcp</code> |
+| **Codex plugin marketplace** | <code>codex plugin marketplace add FenXtD/EXTREMIS</code>, then install from the Plugins Directory |
+| **Node.js project** — CLI + JavaScript SDK | <code>npm install github:FenXtD/EXTREMIS</code> |
+| **Python project** — stdlib client, optional LangChain tools | <code>pip install "git+https://github.com/FenXtD/EXTREMIS.git#subdirectory=python"</code> |
 
 The Claude Code plugin also registers a SessionStart hook that adds a ~100-token reminder to plan with EXTREMIS; set <code>EXTREMIS_SESSION_HOOK=off</code> to disable it.
 
 The skills CLI route installs the single EXTREMIS gateway skill, which tells the agent to work through the MCP tools; pair it with the MCP server. To copy capabilities directly into a project, use:
 
 ~~~bash
-npx -y github:FAHTHIZ/EXTREMIS export claude   # .claude/skills
-npx -y github:FAHTHIZ/EXTREMIS export skills   # .agents/skills
+npx -y github:FenXtD/EXTREMIS export claude   # .claude/skills
+npx -y github:FenXtD/EXTREMIS export skills   # .agents/skills
 ~~~
 
-The examples below use <code>npx extremis</code>, available after installing the GitHub package. Without installing, use <code>npx -y github:FAHTHIZ/EXTREMIS</code> before the command.
+The examples below use <code>npx extremis</code>, available after installing the GitHub package. Without installing, use <code>npx -y github:FenXtD/EXTREMIS</code> before the command.
 
 EXTREMIS also publishes an [Agent Skills discovery index](https://github.com/cloudflare/agent-skills-discovery-rfc) (v0.2.0, with SHA-256 digests) at <code>.well-known/agent-skills/index.json</code>:
 
 ~~~bash
-npx extremis install https://raw.githubusercontent.com/FAHTHIZ/EXTREMIS/main/.well-known/agent-skills/index.json --skill release-readiness
+npx extremis install https://raw.githubusercontent.com/FenXtD/EXTREMIS/main/.well-known/agent-skills/index.json --skill release-readiness
 ~~~
 
 ### Try the CLI
@@ -344,7 +344,7 @@ These are retrieval metrics, not model-performance or instruction-following benc
 Install from the repository's plugin marketplace:
 
 ~~~text
-/plugin marketplace add FAHTHIZ/EXTREMIS
+/plugin marketplace add FenXtD/EXTREMIS
 /plugin install extremis@extremis
 ~~~
 
@@ -353,13 +353,13 @@ Install from the repository's plugin marketplace:
 Install the gateway skill:
 
 ~~~bash
-npx skills add FAHTHIZ/EXTREMIS
+npx skills add FenXtD/EXTREMIS
 ~~~
 
 Or install one selected skill directly:
 
 ~~~bash
-npx skills add https://github.com/FAHTHIZ/EXTREMIS/tree/main/capabilities --skill code-review
+npx skills add https://github.com/FenXtD/EXTREMIS/tree/main/capabilities --skill code-review
 ~~~
 
 ### MCP
@@ -371,7 +371,7 @@ Use this configuration in an MCP-compatible host:
   "mcpServers": {
     "extremis": {
       "command": "npx",
-      "args": ["-y", "github:FAHTHIZ/EXTREMIS", "mcp"]
+      "args": ["-y", "github:FenXtD/EXTREMIS", "mcp"]
     }
   }
 }
@@ -402,7 +402,7 @@ console.log(context, reviewer.activate);
 The <code>python/</code> package is a dependency-free Python client. It starts <code>extremis mcp</code> (Node.js 18.17+ required) and calls the same seven gateway tools. Install it from the repository:
 
 ~~~bash
-pip install "git+https://github.com/FAHTHIZ/EXTREMIS.git#subdirectory=python"
+pip install "git+https://github.com/FenXtD/EXTREMIS.git#subdirectory=python"
 ~~~
 
 Use the shared service from Python:
@@ -422,7 +422,7 @@ with ExtremisClient(cwd=".", allow=["read"]) as x:
 For the optional LangChain adapter, install the <code>langchain</code> extra:
 
 ~~~bash
-pip install "extremis-client[langchain] @ git+https://github.com/FAHTHIZ/EXTREMIS.git#subdirectory=python"
+pip install "extremis-client[langchain] @ git+https://github.com/FenXtD/EXTREMIS.git#subdirectory=python"
 ~~~
 
 Then use <code>extremis.langchain.as_langchain_tools()</code> to expose the gateway tools as LangChain StructuredTools. See the [Python client guide](python/README.md).
@@ -432,7 +432,7 @@ Then use <code>extremis.langchain.as_langchain_tools()</code> to expose the gate
 Install a capability directly from the published discovery index:
 
 ~~~bash
-npx extremis install https://raw.githubusercontent.com/FAHTHIZ/EXTREMIS/main/.well-known/agent-skills/index.json --skill release-readiness
+npx extremis install https://raw.githubusercontent.com/FenXtD/EXTREMIS/main/.well-known/agent-skills/index.json --skill release-readiness
 ~~~
 
 ## Install and manage external capabilities
